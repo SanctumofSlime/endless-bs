@@ -102,11 +102,14 @@ const fmt=n=>n<1e4?Math.floor(n).toLocaleString('en-US'):n<1e6?(n/1e3).toFixed(1
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 
 /* ---------- saved progress: written to two slots, newest good one wins ---------- */
-const fresh=()=>({v:1,t:0,level:1,coins:0,balls:3,up:{str:0,many:0,aim:0,ball:0,wide:0,coin:0},perks:{},fails:0,speed:0,sound:1,crt:1,skin:0,help:0,seen:0,stats:1,cards:null,mid:null,secs:0,lost:0,log:[],inStack:0,alt:null,stack:null,stackBest:0,el:[],quick:0,stars:0,best:1,undo:null});
+const fresh=()=>({v:1,t:0,level:1,coins:0,balls:3,up:{str:0,many:0,aim:0,ball:0,wide:0,coin:0},perks:{},fails:0,speed:0,sound:1,crt:1,skin:0,help:0,seen:0,stats:1,cards:null,mid:null,secs:0,lost:0,log:[],inStack:0,alt:null,rog:0,alt2:null,stack:null,stackBest:0,el:[],quick:0,stars:0,best:1,undo:null});
 let S=fresh(),canSave=true,slot=0;
 // Everything a mode owns. The one you are not playing waits in S.alt; S.inStack says which one is out.
 const OWN=['level','coins','balls','up','perks','el','cards','mid','fails','secs','lost','log','stars','best','undo'];
-function change(to){if(S.inStack==to)return;const f=fresh(),a=S.alt||f,b={};if(!S.alt&&to&&S.stack&&S.stack.round>1)a.coins=110*(S.stack.round-1);for(const k of OWN){b[k]=S[k];S[k]=a[k]}S.alt=b;S.inStack=to}
+// Roguelite works the same way: S.rog says it is out, and the classic game waits in S.alt2 meanwhile
+function rogue(to){if((S.rog||0)==to)return;const a=S.alt2||fresh(),b={};for(const k of OWN){b[k]=S[k];S[k]=a[k]}S.alt2=b;S.rog=to}
+const pickMode=m=>{if(m==2){change(0);rogue(1)}else{rogue(0);change(m)}};
+function change(to){if(S.inStack==to)return;if(to)rogue(0);const f=fresh(),a=S.alt||f,b={};if(!S.alt&&to&&S.stack&&S.stack.round>1)a.coins=110*(S.stack.round-1);for(const k of OWN){b[k]=S[k];S[k]=a[k]}S.alt=b;S.inStack=to}
 const livesNow=()=>S.inStack&&S.stack?S.stack.lives:S.balls;
 const UNDO=['el','level','stars','coins','balls','up','perks','fails'];
 function good(o){
@@ -119,7 +122,7 @@ function good(o){
   f.up.ball=Math.min(f.up.ball,SHOP.ball.max);
   for(const k in PERKS){const v=n(o.perks?.[k],0);if(v)f.perks[k]=Math.min(v,PERKS[k].max)}
   if(Array.isArray(o.cards)&&o.cards.length&&o.cards.every(k=>PERKS[k]||EXTRA[k]||/^el_(fire|acid|ice|zap)$/.test(k)))f.cards=o.cards;
-  if(o.stack&&n(o.stack.round,0,1)&&n(o.stack.lives,0,1))f.stack={round:Math.floor(o.stack.round),lives:Math.min(MAXL,Math.floor(o.stack.lives)),extra:o.stack.extra?1:0};f.stackBest=Math.floor(n(o.stackBest,0));f.inStack=o.inStack?1:0;if(o.alt){const a=good({...o.alt,alt:null,stack:null});f.alt={};for(const k of OWN)f.alt[k]=a[k]}if(f.inStack&&!f.alt)f.inStack=0;
+  if(o.stack&&n(o.stack.round,0,1)&&n(o.stack.lives,0,1))f.stack={round:Math.floor(o.stack.round),lives:Math.min(MAXL,Math.floor(o.stack.lives)),extra:o.stack.extra?1:0};f.stackBest=Math.floor(n(o.stackBest,0));f.inStack=o.inStack?1:0;if(o.alt){const a=good({...o.alt,alt:null,stack:null});f.alt={};for(const k of OWN)f.alt[k]=a[k]}if(f.inStack&&!f.alt)f.inStack=0;if(o.alt2){const a=good({...o.alt2,alt:null,alt2:null,stack:null,rog:0});f.alt2={};for(const k of OWN)f.alt2[k]=a[k]}f.rog=o.rog&&f.alt2&&!f.inStack?1:0;
   f.stars=Math.floor(n(o.stars,0));f.best=Math.max(f.level,Math.floor(n(o.best,1,1)));if(o.undo&&n(o.undo.level,0,1)){const u=good({...o.undo,undo:null});f.undo={};for(const k of UNDO)f.undo[k]=u[k]}
   f.secs=n(o.secs,0);f.lost=n(o.lost,0);if(Array.isArray(o.log))f.log=o.log.filter(e=>Array.isArray(e)&&e.length==3&&e.every(Number.isFinite)).slice(-6);
   if(Array.isArray(o.el))f.el=[...new Set(o.el.filter(e=>['fire','acid','ice','zap'].includes(e)))].slice(0,2);f.quick=o.quick?1:0;
@@ -128,7 +131,7 @@ function good(o){
 function load(){let best=null;
   try{for(const i of[0,1]){let o=null;try{o=good(JSON.parse(localStorage.getItem('endless-bricks-'+i)))}catch(e){}
     if(o&&(!best||o.t>best.t)){best=o;slot=1-i}}}catch(e){canSave=false}
-  if(best){S=best;change(0)}}
+  if(best){S=best;pickMode(0)}}
 let REAL=null; // the player's own progress, set aside while practising
 const TRY='endless-bricks-practice';
 function save(){S.t=Date.now();if(G.on&&!G.stack)S.mid=G.bricks.map(b=>Math.max(0,b.hp));
@@ -174,20 +177,20 @@ const P=k=>S.perks[k]||0,raw=()=>(1+.32*S.up.str)*(1+.3*P('hit')),power=()=>raw(
 const coinVal=()=>(G.stack&&G.stack.phase=='smash'&&G.stack.tier?MEDALS[G.stack.tier].x:1)*(1+.05*S.stars)*(1+.05*S.level)*(1+.1*S.up.coin)*(1+.25*P('rich'));
 
 /* ---------- elements: two per run, balls alternate, and each pair has a combo (Practice only for now) ---------- */
-const lab=()=>!!REAL,SLOTS=6,has=e=>S.el.includes(e),
+const lab=()=>!!S.rog,SLOTS=6,has=e=>S.el.includes(e),
  ELS={fire:{n:'Fire',c:'#ff7a2c',d:'Burns a brick, and spreads to bricks touching it'},acid:{n:'Acid',c:'#8fe000',d:'Every hit makes that brick take more damage'},
   ice:{n:'Ice',c:'#8fe3ff',d:'Freezes bricks. Frozen ones shatter and hurt their neighbors'},zap:{n:'Lightning',c:'#ffe23a',d:'Every few hits, jumps to nearby bricks'}},
  COMBOS={'acid fire':['Toxic gas','a burning, acid-soaked brick explodes when it breaks'],'fire ice':['Thermal shock','fire on ice, or ice on fire, cracks off a third of the brick'],'fire zap':['Firestorm','lightning sets bricks on fire'],
   'acid ice':['Acid rain','shattering bricks splash acid on their neighbors'],'acid zap':['Battery','lightning seeks out acid bricks and hits them twice as hard'],'ice zap':['Superconductor','lightning on a frozen brick jumps again to everything around it']};
 const pairOf=(a,b)=>COMBOS[[a,b].sort().join(' ')],combo=k=>S.el.length==2&&[...S.el].sort().join(' ')==k,comboPow=()=>1+.5*P('combo');
 // a power card after levels 2, 4 and 6, then every third level, and after every boss
-const cardDue=L=>L%10==0||(L<7?L%2==0:L%3==0),dueIn=()=>{let n=0;while(!cardDue(S.level+n))n++;return n};
+const cardDue=L=>L%10==0||(S.rog&&L%2==0)||(L<7?L%2==0:L%3==0),dueIn=()=>{let n=0;while(!cardDue(S.level+n))n++;return n};
 const kinds=()=>Object.keys(S.perks).filter(k=>P(k)&&PERKS[k]),elAt=i=>S.el.length&&lab()?S.el[i%S.el.length]:null;
 const card=k=>PERKS[k]||EXTRA[k]||(k.startsWith('el_')&&ELS[k.slice(3)]?{n:ELS[k.slice(3)].n,i:ELICON[k.slice(3)],d:ELS[k.slice(3)].d+(S.el[0]?`. With ${ELS[S.el[0]].n}: ${pairOf(S.el[0],k.slice(3))[0]}, ${pairOf(S.el[0],k.slice(3))[1]}`:'')}:null);
 const build=()=>S.el.length?`Balls: ${S.el.map(e=>ELS[e].n).join(' and ')}.${S.el.length==2?` Combo: ${pairOf(...S.el)[0]}, ${pairOf(...S.el)[1]}.`:''} `:'';
 const elOffer=()=>Object.keys(ELS).filter(e=>!has(e)).map(e=>'el_'+e);
 function dealLab(){
-  if(S.level>=5&&!S.el.length)return elOffer();if(S.level>=25&&S.el.length==1)return elOffer();
+  if(!S.el.length||(S.level>10&&S.el.length==1))return elOffer();
   const mix=a=>a.sort(()=>Math.random()-.5),ok=k=>P(k)<PERKS[k].max&&(!PERKS[k].el||(PERKS[k].el=='combo'?S.el.length==2:has(PERKS[k].el))),all=Object.keys(PERKS).filter(ok),held=mix(all.filter(k=>P(k))),fresh=mix(all.filter(k=>!P(k))),el=fresh.filter(k=>PERKS[k].el);
   let a=kinds().length>=SLOTS?[...held.slice(0,2),...fresh.slice(0,1)]:mix([...new Set([...el.slice(0,1),...held.slice(0,1),...fresh])].slice(0,3));
   if(livesNow()<MAXL&&(Math.random()<.2||a.length<3))a[Math.min(2,a.length)]='life';if(a.length<3)a.push('bag');return[...new Set(a)]}
@@ -244,13 +247,15 @@ function baseHits(L,ease){const T=Math.min(40,1+.2*L+.0015*L*L)*(L<50?1:1.4+Math
 // presents: rare at first, a little more common as you climb, and never more than a few in one wall
 const giftRate=L=>.03+Math.min(.03,L*.0003)+.012*P('gift'),giftCap=L=>2+Math.floor(Math.min(L,200)/50)+P('gift');
 const trimGifts=(l,L)=>{let n=0;for(const b of l)if(b.t=='gift'&&++n>giftCap(L))b.t='';return l};
+// elements hit hard, so Roguelite walls grow faster, and without end: sooner or later every run is over
+const ROG=L=>1.1+.085*L+.0009*L*L;
 function makeLevel(L){
   const q=rng(L*7919+13),boss=L%10==0,rows=boss?7:clamp(3+Math.floor(L/5)+Math.floor(q()*2),3,8),out=[];
   let sh=SHAPES[L==1?0:Math.floor(q()*SHAPES.length)],mess=q()<.35?.16:0;
-  const firm=Math.min(1.45,.62+.015*L+.04*Math.max(0,L-7)),base=baseHits(L,Math.pow(.65,S.fails)*firm); // soft at first, firmer by level 20
+  const firm=Math.min(1.45,.62+.015*L+.04*Math.max(0,L-7)),base=baseHits(L,Math.pow(.65,S.fails)*firm)*(S.rog?ROG(L):1); // soft at first, firmer by level 20
   const put=(c,r)=>{const k=q(),t=k<.05&&L>2?'bomb':k<.12?'burst':k<.12+giftRate(L)?'gift':k<.12+giftRate(L)+.12+Math.min(.18,L*.006)&&L>5?'hard':'';
     out.push({x:BX+c*BW,y:BY+r*BH,w:BW,h:BH,c,r,t,hp:base*(t=='hard'?2:1)*(1+Math.min(.6,.15+.03*L)*(1-r/(rows-1))),full:base,k:(r+Math.floor(q()*1.4))%5})};
-  if(boss){const h=base*(L<30?34:25)/Math.max(1,firm);out.push({x:W/2-140,y:BY+4,w:280,h:BH*3-8,c:3,r:0,t:'boss',hp:h,full:h,k:0,v:70});
+  if(boss){const h=base*(L<30?34:25)/Math.max(1,firm)/(S.rog?Math.sqrt(ROG(L)):1);out.push({x:W/2-140,y:BY+4,w:280,h:BH*3-8,c:3,r:0,t:'boss',hp:h,full:h,k:0,v:70});
     for(let r=4;r<7;r++)for(let c=0;c<CO;c++)if((c+r)%2||r==5)put(c,r);return trimGifts(out,L)}
   const gate=L<16||q()<.6?Math.floor(q()*4):-1; // a clear lane up each side, so a good shot can get above the wall
   const add=()=>{for(let r=0;r<rows;r++){for(let c=0;c<5;c++)if(c!=gate&&sh(c,r,rows)&&q()>=mess){put(c,r);put(9-c,r)}}};
@@ -258,7 +263,7 @@ function makeLevel(L){
   return trimGifts(out,L)}
 
 /* ---------- play stats, for tuning the balance: one small record per level or stacking round ---------- */
-const LOGKEY='endless-bricks-stats',VER=37;let LOG=[],DBX=null,sending=false,stale=false,device='';
+const LOGKEY='endless-bricks-stats',VER=44;let LOG=[],DBX=null,sending=false,stale=false,device='';
 try{LOG=JSON.parse(localStorage.getItem(LOGKEY)||'[]');if(!Array.isArray(LOG))LOG=[];device=localStorage.getItem(LOGKEY+'-id')||'d'+Math.random().toString(36).slice(2,8);localStorage.setItem(LOGKEY+'-id',device)}catch(e){device=device||'d0'}
 const keepLog=()=>{LOG=LOG.slice(-350);try{localStorage.setItem(LOGKEY,JSON.stringify(LOG))}catch(e){}send()};
 async function send(){ // to this page's private store, when it has one; one write at a time
@@ -268,7 +273,7 @@ async function send(){ // to this page's private store, when it has one; one wri
 const newRec=()=>G.rec={n:0,s:0,a:0,pk:0,g:{},h:0,b:0,aim:0};
 const measure=()=>{const h=G.bricks.filter(b=>b.t!='boss'&&b.hp>0).map(hits);G.rec.b=h.length;G.rec.h=h.length?+(h.reduce((a,b)=>a+b,0)/h.length).toFixed(1):0;G.rec.n=Math.min(MAXB,launchN()+(G.stack?G.stack.bonus:0))};
 function record(won,level,x={}){const c=G.rec;if(!c||!S.stats)return;
-  LOG.push({v:VER,d:Date.now(),m:G.stack?'stack':'main',p:REAL?1:0,l:level,w:won?1:0,s:Math.round(c.s),n:c.n,pk:c.pk,h:c.h,b:c.b,g:c.g,aim:c.aim,c:Math.round(S.coins),up:{...S.up},pw:{...S.perks},el:S.el.join('+'),st:S.stars,sp:S.speed,hp:S.help?1:0,...x});G.rec=null;keepLog()}
+  LOG.push({v:VER,d:Date.now(),m:G.stack?'stack':S.rog?'rogue':'main',p:REAL?1:0,l:level,w:won?1:0,s:Math.round(c.s),n:c.n,pk:c.pk,h:c.h,b:c.b,g:c.g,aim:c.aim,c:Math.round(S.coins),up:{...S.up},pw:{...S.perks},el:S.el.join('+'),st:S.stars,sp:S.speed,hp:S.help?1:0,...x});G.rec=null;keepLog()}
 /* ---------- game ---------- */
 let H=1000,PY=880,BY=90,sc=1,ox=0,dpr=1;
 const G={on:false,run:false,bricks:[],balls:[],drops:[],shots:[],bits:[],pops:[],arcs:[],zn:0,zcd:0,px:W/2,tx:W/2,net:0,wide:0,fire:0,idle:0,volley:0,refire:0,gun:0,ramp:1,held:true,earned:0,toast:null,zap:null,time:0,acc:0,aim:.35,aiming:false,tri:0};
@@ -380,10 +385,13 @@ function times(){if(S.inStack)return'';const l=S.log[S.log.length-1];if(!l)retur
 const addBall=()=>{if(S.inStack&&S.stack&&S.stack.lives<MAXL){S.stack.lives++;if(G.stack)G.stack.lives=S.stack.lives}else if(!S.inStack&&S.balls<MAXL)S.balls++;else S.coins+=coinVal()*40};
 function deal(){if(lab())return dealLab();const a=Object.keys(PERKS).filter(k=>!PERKS[k].el&&P(k)<PERKS[k].max).sort(()=>Math.random()-.5).slice(0,3);if(livesNow()<MAXL&&(Math.random()<.25||a.length<3))a[Math.min(2,a.length)]='life';if(a.length<3)a.push('bag');if(a.length<3)a.unshift('bag');return[...new Set(a)]}
 function lose(){
-  record(0,S.level,{x:S.lost,try:S.fails+1});
+  record(0,S.level,{x:S.lost,try:S.fails+1});if(S.rog&&!REAL)return runOver();
   const n=Object.values(S.perks).reduce((a,b)=>a+b,0),v=n*coinVal()*10;S.coins+=v;S.perks={};S.el=[];if(S.quick)S.cards=elOffer();S.balls=startBalls();S.fails++;G.on=G.run=false;S.mid=null;
   [330,262,220].forEach((f,i)=>tone(f,.25,'triangle',i*.16));save();
   back=()=>lostPanel(n,v);back()}
+function runOver(){const L=S.level,b=S.best,v=Object.values(S.perks).reduce((a,b)=>a+b,0)*coinVal()*10,mix=S.el.map(e=>ELS[e].n).join(' and ');S.coins+=v;S.perks={};S.el=[];S.best=Math.max(b,L);S.level=1;S.balls=startBalls();S.fails=S.secs=S.lost=0;S.log=[];S.cards=S.mid=null;G.on=G.run=false;
+  [330,262,220].forEach((f,i)=>tone(f,.25,'triangle',i*.16));save();
+  back=()=>show(`<h2>Well, that’s B.S.</h2><p>Your ${mix?mix+' ':''}run ended on level ${fmt(L)}. ${L>=b?'That is your best yet!':'Your best is level '+fmt(b)+'.'}<br>${v?`Your powers became ${fmt(v)} coins. `:''}Coins and upgrades stay for the next run.</p>${btn('rogue','Start a new run')}${shopBtn()}${outBtn()}`);back()}
 function lostPanel(n,v){const tired=S.fails>=3&&!S.help;show(`<h2>Well, that’s B.S.</h2><p>Out of lives. You are still on level ${fmt(S.level)}, with all your coins and upgrades.${n?`<br>Your powers became ${fmt(v)} coins.`:''}</p>${btn('play','Try level '+fmt(S.level)+' again')}${tired?`${btn('aid','Try again with a helping hand','alt')}<p class="tip">If you get stuck, it knocks out a brick for you. Just for this level.</p>`:''}${shopBtn()}${starBtn()}${outBtn()}`)}
 
 /* ---------- panels ---------- */
@@ -400,17 +408,17 @@ const LINES=['Brick Smashing','Ball Slinging','Bonus Seeking','Blatant Showboati
  OOZES=['Bubbling Slime','Big Splat','Beware: Sticky','Bottled Sludge','Bog Standard','Bathe Sometime','Blob Season','Barrel Scrapings','Now with more B.S.!','I call B.S.'];
 let lastLine='';
 function tagline(first){const l=slimy()?OOZES:LINES;let t=l[0];if(!first&&Math.random()<1/6)do t=l[1+Math.floor(Math.random()*(l.length-1))];while(t==lastLine);if(t!=l[0])lastLine=t;return`<p class="tag${t==l[0]?'':' rare'}">“${t}”</p>`}
-function home(){back=home;G.on=G.run=false;change(0);G.stack=null;G.rows=8;const pr=stored();G.bricks=[];G.balls=[];dirty=true;const n=S.level==1&&!S.coins;
-  show(`<h1>Endless <b>B.S.</b></h1>${tagline(n)}${canSave?'':'<p>This browser is not saving. Leave private browsing to keep your progress.</p>'}${btn('play',n?'Play':'Play level '+fmt(S.level))}${btn('stack','Stack and Smash'+(S.stack&&S.stack.round>1?', round '+S.stack.round:''),'alt')}${pr?btn('again','Back to practice, '+(pr.stack?'round '+pr.stack.round:'level '+fmt(pr.level)),'alt'):''}${n?'':shopBtn()}${starBtn()}${btn('opts','Settings','alt')}`,'home')}
+function home(){back=home;G.on=G.run=false;pickMode(0);G.stack=null;G.rows=8;const pr=stored();G.bricks=[];G.balls=[];dirty=true;const n=S.level==1&&!S.coins;
+  show(`<h1>Endless <b>B.S.</b></h1>${tagline(n)}${canSave?'':'<p>This browser is not saving. Leave private browsing to keep your progress.</p>'}${btn('play',n?'Classic':'Classic, level '+fmt(S.level))}${btn('stack','Stack and Smash'+(S.stack&&S.stack.round>1?', round '+S.stack.round:''),'alt')}${btn('rogue','Roguelite'+(S.alt2&&(S.alt2.level>1||S.alt2.el.length)?', level '+fmt(S.alt2.level):''),'alt')}${pr?btn('again','Back to practice, '+(pr.stack?'round '+pr.stack.round:'level '+fmt(pr.level)),'alt'):''}${n?'':shopBtn()}${starBtn()}${btn('opts','Settings','alt')}`,'home')}
 function cleared(t,s){const n=dueIn();back=()=>cleared(t,s);show(`<h2>${t}</h2>${times()}<p>${s}.<br>${n?`Next power in ${n+1} levels.`:'Clear the next level to pick a power.'}</p>${btn('play','Level '+fmt(S.level))}${shopBtn()}${outBtn()}`)}
 function cards(t,s){const el=S.cards.every(k=>k.startsWith('el_'));t=el&&!s?(S.el.length?'Pick your second element':'Pick your first element'):t||'Pick a power';back=()=>cards(t,s);
-  show(`<h2>${t}</h2>${s?times():''}<p>${s?s+'. ':''}${el?(S.el.length?'Your balls will take turns: one '+ELS[S.el[0]].n.toLowerCase()+', one of these.':'It changes what every ball does.'):'Pick one power:'}</p>${lab()&&!el?`<p class="sec">${build()}Powers ${kinds().length} of ${SLOTS}</p>`:''}<div class="cards${S.cards.length==4?' four':''}">${S.cards.map(k=>{const p=card(k),n=P(k);return`<button class="card" data-c="${k}">${ic(p.i)}<span>${p.n}</span><small>${p.d}${n?` (you have ${n})`:''}</small></button>`}).join('')}</div>${shopBtn()}${outBtn()}`)}
+  show(`<h2>${t}</h2>${s?times():''}<p>${s?s+'. ':''}${el?(S.el.length?'Your balls will take turns: one '+ELS[S.el[0]].n.toLowerCase()+', one of these.':'It changes what every ball does. You add a second one after level 10.'+(REAL?'':'<br>Out of lives ends the run, but coins and upgrades stay.')):'Pick one power:'}</p>${lab()&&!el?`<p class="sec">${build()}Powers ${kinds().length} of ${SLOTS}</p>`:''}<div class="cards${S.cards.length==4?' four':''}">${S.cards.map(k=>{const p=card(k),n=P(k);return`<button class="card" data-c="${k}">${ic(p.i)}<span>${p.n}</span><small>${p.d}${n?` (you have ${n})`:''}</small></button>`}).join('')}</div>${shopBtn()}${outBtn()}`)}
 function pause(){if(!G.on||!G.run)return;G.run=false;save();back=pausePanel;pausePanel()}
-function practise(L,round){if(!REAL){if(G.on)save();change(0);REAL=S}const keep=REAL;S=fresh();S.speed=keep.speed;S.sound=keep.sound;S.crt=keep.crt;S.skin=keep.skin;S.help=keep.help==1?1:0;S.seen=keep.seen;S.stats=keep.stats;S.level=S.best=L;S.coins=Math.round(L*40);
-  S.up={str:Math.round(L*.7),many:Math.min(60,Math.round(L*.3)),aim:Math.min(10,Math.round(L/12)),ball:2,wide:Math.min(4,Math.round(L/20)),coin:Math.min(8,Math.round(L/10))};S.balls=startBalls();S.quick=L>=25||round?1:0;S.perks=L>1?{twin:5,hit:4}:{};if(L==1){S.up=fresh().up;S.coins=0;S.balls=startBalls()}if(round){S.alt={};const f=fresh();for(const k of OWN)S.alt[k]=f[k];S.inStack=1;S.level=S.best=3*round-2;S.coins=60*round;S.up={str:Math.round(round*1.4),many:Math.round(round*.7),aim:Math.min(10,Math.round(round*.6)),ball:Math.min(2,Math.floor(round/5)),wide:Math.min(5,Math.round(round/4)),coin:Math.round(round/3)};S.perks={twin:Math.min(5,Math.ceil(round/3)),hit:Math.min(4,Math.ceil(round/4))};S.balls=3;S.stack={round,lives:startBalls()}}G.on=G.run=false;if(S.quick){S.cards=elOffer();save();scene();cards()}else start()}
+function practise(L,round,rog){if(!REAL){if(G.on)save();pickMode(0);REAL=S}const keep=REAL;S=fresh();S.speed=keep.speed;S.sound=keep.sound;S.crt=keep.crt;S.skin=keep.skin;S.help=keep.help==1?1:0;S.seen=keep.seen;S.stats=keep.stats;S.level=S.best=L;S.coins=Math.round(L*40);
+  S.up={str:Math.round(L*.7),many:Math.min(60,Math.round(L*.3)),aim:Math.min(10,Math.round(L/12)),ball:2,wide:Math.min(4,Math.round(L/20)),coin:Math.min(8,Math.round(L/10))};S.balls=startBalls();S.quick=rog&&L>=25?1:0;if(rog){S.rog=1;S.alt2={};const f=fresh();for(const k of OWN)S.alt2[k]=f[k]}S.perks=L>1?{twin:5,hit:4}:{};if(L==1){S.up=fresh().up;S.coins=0;S.balls=startBalls()}if(round){S.alt={};const f=fresh();for(const k of OWN)S.alt[k]=f[k];S.inStack=1;S.level=S.best=3*round-2;S.coins=60*round;S.up={str:Math.round(round*1.4),many:Math.round(round*.7),aim:Math.min(10,Math.round(round*.6)),ball:Math.min(2,Math.floor(round/5)),wide:Math.min(5,Math.round(round/4)),coin:Math.round(round/3)};S.perks={twin:Math.min(5,Math.ceil(round/3)),hit:Math.min(4,Math.ceil(round/4))};S.balls=3;S.stack={round,lives:startBalls()}}G.on=G.run=false;if(S.rog){S.cards=elOffer();save();scene();cards()}else start()}
 function trial(){const set=(a,k,w)=>`<div class="pickrow">${a.map(n=>`<button class="alt" data-${k}="${n}">${w} ${fmt(n)}${n==1?', no upgrades':''}</button>`).join('')}</div>`;
-  show(`<h2>Practice</h2><p>Try the new elements. You pick two, then build on them. From level 1, you choose at levels 5 and 25. Your own progress is set aside.</p><p class="sec"><b>Main game</b></p>${set([1,25,50,100,250,1000],'l','Level')}<p class="sec"><b>Stack and Smash</b></p>${set([2,3,5,8,12,20],'r','Round')}${btn('back','Back')}`)}
-const starBtn=()=>G.stack?'':S.level>=STARAT?btn('star','Start again with '+starGain()+(starGain()==1?' star':' stars'),'alt'):S.undo?btn('unstar','Undo: back to level '+fmt(S.undo.level),'alt'):'';
+  show(`<h2>Practice</h2><p>Jump ahead in any mode. Your own progress is set aside.</p><p class="sec"><b>Classic</b></p>${set([1,25,50,100,250,1000],'l','Level')}<p class="sec"><b>Roguelite</b></p>${set([1,10,25,50,100,250],'g','Level')}<p class="sec"><b>Stack and Smash</b></p>${set([2,3,5,8,12,20],'r','Round')}${btn('back','Back')}`)}
+const starBtn=()=>G.stack||S.rog?'':S.level>=STARAT?btn('star','Start again with '+starGain()+(starGain()==1?' star':' stars'),'alt'):S.undo?btn('unstar','Undo: back to level '+fmt(S.undo.level),'alt'):'';
 const half=v=>Math.ceil(v/2),cardsIn=p=>Object.values(p).reduce((a,b)=>a+b,0),halfCards=p=>{const o={};for(const k in p)if(p[k])o[k]=half(p[k]);return o};
 const KEEP={ // one of these comes along on a restart, at half strength
  str:{n:'Ball strength',d:()=>`Level ${S.up.str+1} becomes ${half(S.up.str)+1}`,set(o){S.up.str=half(o.up.str)}},
@@ -423,39 +431,40 @@ let kept=[];
 function star(){const g=starGain(),left=1-kept.length;
   show(`<h2>Same old B.S., but stronger?</h2><p>Go back to level 1 and gain <b>${g} ${g==1?'star':'stars'}</b>: +${g*10}% damage and +${g*5}% coins, forever.<br><b>Choose one thing to bring along at half strength.</b> The rest start over.</p>${Object.keys(KEEP).filter(k=>k!='el'||lab()).map(k=>`<div class="row"><div><b>${KEEP[k].n}</b><small>${KEEP[k].d()}</small></div><button class="buy pick" data-k="${k}" aria-pressed="${kept.includes(k)}">${kept.includes(k)?'Keeping':'Keep'}</button></div>`).join('')}<button class="go" data-a="really2" ${left?'disabled':''}>${left?'Choose one to keep':'Start again from level 1'}</button>${btn('back','Not now','alt')}`)}
 function pausePanel(){back=pausePanel;const h=Object.keys(S.perks).filter(k=>P(k)).map(k=>PERKS[k].n+(P(k)>1?' ×'+P(k):''));
-  show(`<h2>Paused</h2>${build()?`<p>${build()}</p>`:''}<p>${h.length?'Your powers: '+h.join(', '):G.stack?'Round '+G.stack.round+' of Stack and Smash. Bronze at '+mark(G.stack,1)+' rows, silver at '+mark(G.stack,2)+', gold at '+mark(G.stack,3)+'.':'Everything is saved.'}</p>${btn('resume','Keep playing')}${shopBtn()}${starBtn()}${G.stack?btn('how','How to play','alt'):''}${btn('opts','Settings','alt')}${G.stack&&!REAL?btn('home','Main menu','alt'):''}${REAL?btn('leave','Leave practice','alt'):''}`)}
-function shop(){show(`<h2>${S.inStack?'Stack workshop':'Workshop'}</h2><p>You have <b>${fmt(S.coins)}</b> ${S.inStack?'Stack and Smash coins. These upgrades only work in this mode, and stay between runs':'coins. Upgrades stay even if you run out of lives'}.</p>${Object.keys(SHOP).map(k=>{const c=price(k),s=SHOP[k];
+  show(`<h2>Paused</h2>${build()?`<p>${build()}</p>`:''}<p>${h.length?'Your powers: '+h.join(', '):G.stack?'Round '+G.stack.round+' of Stack and Smash. Bronze at '+mark(G.stack,1)+' rows, silver at '+mark(G.stack,2)+', gold at '+mark(G.stack,3)+'.':'Everything is saved.'}</p>${btn('resume','Keep playing')}${shopBtn()}${starBtn()}${G.stack?btn('how','How to play','alt'):''}${btn('opts','Settings','alt')}${REAL?'':btn('home','Main menu','alt')}${REAL?btn('leave','Leave practice','alt'):''}`)}
+function shop(){show(`<h2>${S.inStack?'Stack workshop':S.rog?'Roguelite workshop':'Classic workshop'}</h2><p>You have <b>${fmt(S.coins)}</b> ${S.inStack?'Stack and Smash coins. These upgrades only work in this mode, and stay between runs':S.rog?'Roguelite coins. These upgrades only work in this mode, and stay between runs':'coins. Upgrades stay even if you run out of lives'}.</p>${Object.keys(SHOP).map(k=>{const c=price(k),s=SHOP[k];
   return`<div class="row"><div><b>${s.n} ${S.up[k]+1}</b><small>${s.d}</small></div><button class="buy" data-b="${k}" ${c>S.coins?'disabled':''}>${c==Infinity?'Full':fmt(c)+' coins'}</button></div>`}).join('')}${btn('back','Done')}`)}
 const OLD='endless-bricks-old',older=()=>{try{return good(JSON.parse(localStorage.getItem(OLD)))}catch(e){return null}},looks=(a,b)=>{for(const k of['speed','sound','crt','skin','help','seen','stats'])a[k]=b[k];return a};
 const further=(a,b)=>!a||b.stars>a.stars||(b.stars==a.stars&&b.level>=a.level);
-function wipe(){const o=older();show(`<h2>Start over?</h2><p>You go from level ${fmt(S.level)} back to level 1, with no coins, upgrades, stars or powers. Stacking starts over too. ${further(o,S)?`This game is kept, and you can bring it back in Settings.${o?` It replaces the level ${fmt(o.level)} game kept there now, which will be gone.`:''}`:`Your kept level ${fmt(o.level)} game stays in Settings. This level ${fmt(S.level)} game will be gone.`}</p>${btn('wipe2','Yes, start over')}${btn('opts','No, go back','alt')}`)}
+function wipe(){const o=older();show(`<h2>Start over?</h2><p>You go from level ${fmt(S.level)} back to level 1, with no coins, upgrades, stars or powers. Stack and Smash and Roguelite start over too. ${further(o,S)?`This game is kept, and you can bring it back in Settings.${o?` It replaces the level ${fmt(o.level)} game kept there now, which will be gone.`:''}`:`Your kept level ${fmt(o.level)} game stays in Settings. This level ${fmt(S.level)} game will be gone.`}</p>${btn('wipe2','Yes, start over')}${btn('opts','No, go back','alt')}`)}
 function bring(){const o=older();if(!o)return opts();show(`<h2>Bring back your old game?</h2><p>You return to level ${fmt(o.level)} with ${fmt(o.coins)} coins. The game you are playing now, on level ${fmt(S.level)}, is kept in its place.</p>${btn('bring2','Yes, bring it back')}${btn('opts','No, go back','alt')}`)}
 const swapGame=(n,hold=true)=>{save();const cur=JSON.stringify(S);S=looks(n,S);S.t=Date.now();G.on=G.run=false;G.stack=null;if(hold)try{localStorage.setItem(OLD,cur)}catch(e){}save();scene();home()};
 function statsPanel(){const l=LOG.slice(-8).reverse();show(`<h2>Play stats</h2><p id="msg">${LOG.length} ${LOG.length==1?'record':'records'}. ${DBX?'Saved with this page, where only its owner can read them.':'Kept on this device only.'}</p>
   <div class="row"><div><b>Record my levels</b></div><div class="seg">${['Off','On'].map((t,i)=>`<button data-s="stats" data-v="${i}" aria-pressed="${S.stats==i}">${t}</button>`).join('')}</div></div>
-  ${l.map(o=>`<div class="row"><div><b>${o.m=='stack'?'Round':'Level'} ${fmt(o.l)}${o.w?'':', out of lives'}${o.p?' (practice)':''}</b><small>${mmss(o.s)}${o.m=='stack'?' smashing, '+mmss(o.ss||0)+' stacking':''}. ${o.n?`${o.n} balls, ${o.pk} at most. ${o.h} hits a brick`:'Ended while stacking'}${o.el?'. '+o.el.replace('+',' and '):''}</small></div></div>`).join('')}
+  ${l.map(o=>`<div class="row"><div><b>${o.m=='stack'?'Round':'Level'} ${fmt(o.l)}${o.w?'':', out of lives'}${o.m=='rogue'?', Roguelite':''}${o.p?' (practice)':''}</b><small>${mmss(o.s)}${o.m=='stack'?' smashing, '+mmss(o.ss||0)+' stacking':''}. ${o.n?`${o.n} balls, ${o.pk} at most. ${o.h} hits a brick`:'Ended while stacking'}${o.el?'. '+o.el.replace('+',' and '):''}</small></div></div>`).join('')}
   ${btn('statcopy','Copy all stats','alt')}${LOG.length?btn('statclear','Clear stats','alt'):''}${btn('opts','Back')}`)}
 function resets(){const row=(t,x,a,l)=>`<div class="row"><div><b>${t}</b><small>${x}</small></div><button class="buy" ${a}>${l}</button></div>`,o=older();
-  if(S.inStack)return row('Start stacking over','Back to round 1 with nothing. Your brick breaker game stays as it is','data-a="unstack"','Start over');
-  if(REAL)return row('Start practice over','Level 1, no upgrades. Your real game stays as it is','data-l="1"','Start over');
+  if(S.inStack)return row('Start stacking over','Back to round 1 with nothing. Your other modes stay as they are','data-a="unstack"','Start over');
+  if(REAL)return row('Start practice over','Level 1, no upgrades. Your real game stays as it is',(S.rog?'data-g':'data-l')+'="1"','Start over');
+  if(S.rog)return row('End this run','Back to level 1 with a new element. Coins and upgrades stay','data-a="runend"','End run')+row('Start Roguelite over','Back to level 1 with nothing. Your other modes stay as they are','data-a="unrogue"','Start over');
   return row('Start over','Back to level 1 with nothing','data-a="wipe"','Start over')+(o?row('Bring back your old game','Level '+fmt(o.level)+', from before you started over','data-a="bring"','Bring back'):'')}
-function unstack(){show(`<h2>Start stacking over?</h2><p>You go back to round 1, with no stacking coins, upgrades or powers. This cannot be undone. Your brick breaker game stays as it is.</p>${btn('unstack2','Yes, start over')}${btn('opts','No, go back','alt')}`)}
+function unstack(){show(`<h2>Start stacking over?</h2><p>You go back to round 1, with no stacking coins, upgrades or powers. This cannot be undone. Your other modes stay as they are.</p>${btn('unstack2','Yes, start over')}${btn('opts','No, go back','alt')}`)}
 function opts(){const seg=(k,l)=>`<div class="seg">${l.map((t,i)=>`<button data-s="${k}" data-v="${i}" aria-pressed="${S[k]==i}">${t}</button>`).join('')}</div>`;
   show(`<h2>Settings</h2><div class="row"><div><b>Ball speed</b></div>${seg('speed',['Slow','Medium','Fast'])}</div><div class="row"><div><b>Sound</b></div>${seg('sound',['Off','On'])}</div><div class="row"><div><b>Screen effect</b><small>Curved glass, glow and scanlines</small></div>${seg('crt',['Off','On'])}</div>
   <div class="row"><div><b>Helping hand</b><small>Knocks out a brick when you have been stuck for 20 seconds</small></div>${seg('help',['Off','On'])}</div><div class="row"><div><b>Backup</b><small>A code that brings everything back, on any device</small></div><button class="buy" data-a="backup">Open</button></div><div class="row"><div><b>Send my stats</b><small id="sent">Text them over, to help tune the game</small></div><button class="buy" data-a="sendstats">Send</button></div><div class="row"><div><b>Play stats</b><small>Times and builds from your levels, for tuning</small></div><button class="buy" data-a="stats">Open</button></div><div class="row"><div><b>Practice</b><small>Try a higher level without changing your progress</small></div><button class="buy" data-a="trial">Open</button></div>${resets()}${btn('back','Done')}`)}
-const code=()=>{const o={...(REAL||S),mid:null};if(o.alt)o.alt={...o.alt,mid:null};return'EB1.'+btoa(JSON.stringify(o)).replace(/=+$/,'')};
+const code=()=>{const o={...(REAL||S),mid:null};if(o.alt)o.alt={...o.alt,mid:null};if(o.alt2)o.alt2={...o.alt2,mid:null};return'EB1.'+btoa(JSON.stringify(o)).replace(/=+$/,'')};
 function backup(m=''){show(`<h2>Backup</h2><p id="msg">${m||'Copy this code and keep it in Notes. To restore, paste a code here instead.'}</p><textarea id="code" aria-label="Backup code" spellcheck="false" autocapitalize="off"></textarea>${btn('copy','Copy my code')}${btn('restore','Restore from pasted code','alt')}${btn('opts','Back','alt')}`);$('code').value=code()}
 let pending=null;
 const ACT={async sendstats(){const t=JSON.stringify(LOG),say=m=>{const e=$('sent');if(e)e.textContent=m};if(!LOG.length)return say('Nothing to send yet. Play a level first.');
   try{const f=new File([t],'endless-bs-stats.txt',{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return say('Thank you!')}}catch(e){if(e&&e.name=='AbortError')return}
-  try{await navigator.clipboard.writeText(t);say('Copied. Paste it into a message.')}catch(e){say('This browser would not send them.')}},stats(){statsPanel()},statcopy(){const t=JSON.stringify(LOG),done=m=>$('msg').textContent=m;try{navigator.clipboard.writeText(t).then(()=>done('Copied.'),()=>done('This browser would not copy.'))}catch(e){done('This browser would not copy.')}},statclear(){LOG=[];keepLog();statsPanel()},aid(){S.help=2;save();ACT.play()},wipe,bring,wipe2(){if(!REAL)swapGame(fresh(),further(older(),S))},unstack,unstack2(){if(!S.inStack)return;const f=fresh();for(const k of OWN)S[k]=f[k];S.stack=null;G.stack=null;G.on=G.run=false;save();ACT.stack()},bring2(){const o=older();if(o&&!REAL)swapGame(o)},play(){S.cards?cards(S.cards.every(k=>k.startsWith('el_'))?'':'Welcome back',''):begin()},repick(){cards()},trial,how(){howto()},ready(){S.seen=Math.max(1,S.seen);save();ACT.stack()},flipgo(){hide();G.run=true;flipNow()},stack(){if(!S.seen)return howto(true);change(1);S.cards?cards('Pick a power',''):startStack()},star(){kept=[];star()},really2(){if(S.level<STARAT||kept.length!=1)return;const old=JSON.parse(JSON.stringify(S));const g=starGain();S.undo={};for(const k of UNDO)S.undo[k]=old[k];S.up=fresh().up;S.perks={};S.el=[];S.coins=0;for(const k of kept)KEEP[k].set(old);S.balls=startBalls();S.best=Math.max(S.best,S.level);S.stars+=g;S.level=1;S.fails=S.secs=S.lost=0;S.cards=S.mid=null;G.on=G.run=false;begin();say('★ '+S.stars+(S.stars==1?' star!':' stars!'),2.4);[523,659,784,1047,1319].forEach((f,i)=>tone(f,.2,'triangle',i*.1))},
-  unstar(){const u=S.undo;if(!u)return;for(const k of UNDO)S[k]=u[k];S.undo=null;S.secs=S.lost=0;S.cards=S.mid=null;G.on=G.run=false;save();scene();home()},again(){const o=stored();if(!o)return home();REAL=S;S=o;S.inStack?ACT.stack():ACT.play()},leave(){S=REAL;REAL=null;try{localStorage.removeItem(TRY)}catch(e){}G.on=G.run=false;scene();home()},resume(){hide();G.run=true;G.ramp=.15},shop,opts,backup:()=>backup(),home,back:()=>back(),
+  try{await navigator.clipboard.writeText(t);say('Copied. Paste it into a message.')}catch(e){say('This browser would not send them.')}},rogue(){if(!REAL)pickMode(2);if(!S.el.length&&!S.cards)S.cards=elOffer();save();scene();ACT.play()},runend(){show(`<h2>End this run?</h2><p>You go back to level 1 and pick a new element. Coins and upgrades stay.</p>${btn('runend2','Yes, end it')}${btn('opts','No, go back','alt')}`)},runend2(){if(S.rog&&!REAL)runOver()},unrogue(){show(`<h2>Start Roguelite over?</h2><p>You go back to level 1 with no Roguelite coins, upgrades or powers. This cannot be undone. Your other modes stay as they are.</p>${btn('unrogue2','Yes, start over')}${btn('opts','No, go back','alt')}`)},unrogue2(){if(!S.rog||REAL)return;const f=fresh();for(const k of OWN)S[k]=f[k];G.on=G.run=false;ACT.rogue()},stats(){statsPanel()},statcopy(){const t=JSON.stringify(LOG),done=m=>$('msg').textContent=m;try{navigator.clipboard.writeText(t).then(()=>done('Copied.'),()=>done('This browser would not copy.'))}catch(e){done('This browser would not copy.')}},statclear(){LOG=[];keepLog();statsPanel()},aid(){S.help=2;save();ACT.play()},wipe,bring,wipe2(){if(!REAL)swapGame(fresh(),further(older(),S))},unstack,unstack2(){if(!S.inStack)return;const f=fresh();for(const k of OWN)S[k]=f[k];S.stack=null;G.stack=null;G.on=G.run=false;save();ACT.stack()},bring2(){const o=older();if(o&&!REAL)swapGame(o)},play(){S.cards?cards(S.cards.every(k=>k.startsWith('el_'))?'':'Welcome back',''):begin()},repick(){cards()},trial,how(){howto()},ready(){S.seen=Math.max(1,S.seen);save();ACT.stack()},flipgo(){hide();G.run=true;flipNow()},stack(){if(!S.seen)return howto(true);change(1);S.cards?cards('Pick a power',''):startStack()},star(){kept=[];star()},really2(){if(S.level<STARAT||kept.length!=1)return;const old=JSON.parse(JSON.stringify(S));const g=starGain();S.undo={};for(const k of UNDO)S.undo[k]=old[k];S.up=fresh().up;S.perks={};S.el=[];S.coins=0;for(const k of kept)KEEP[k].set(old);S.balls=startBalls();S.best=Math.max(S.best,S.level);S.stars+=g;S.level=1;S.fails=S.secs=S.lost=0;S.cards=S.mid=null;G.on=G.run=false;begin();say('★ '+S.stars+(S.stars==1?' star!':' stars!'),2.4);[523,659,784,1047,1319].forEach((f,i)=>tone(f,.2,'triangle',i*.1))},
+  unstar(){const u=S.undo;if(!u)return;for(const k of UNDO)S[k]=u[k];S.undo=null;S.secs=S.lost=0;S.cards=S.mid=null;G.on=G.run=false;save();scene();home()},again(){const o=stored();if(!o)return home();REAL=S;S=o;if(S.el.length&&!S.rog&&!S.inStack){S.rog=1;S.alt2=S.alt2||(f=>{const a={};for(const k of OWN)a[k]=f[k];return a})(fresh())}S.inStack?ACT.stack():ACT.play()},leave(){S=REAL;REAL=null;try{localStorage.removeItem(TRY)}catch(e){}G.on=G.run=false;scene();home()},resume(){hide();G.run=true;G.ramp=.15},shop,opts,backup:()=>backup(),home,back:()=>back(),
   copy(){const t=code(),el=$('code'),ok=()=>$('msg').textContent='Copied. Paste it into Notes to keep it safe.',no=()=>{el.focus();el.select();$('msg').textContent='Press and hold the code, then choose Copy.'};el.value=t;
     try{navigator.clipboard.writeText(t).then(ok,no)}catch(e){no()}},
   restore(){let o=null;try{o=good(JSON.parse(atob($('code').value.trim().replace(/^EB1\./,''))))}catch(e){}
     if(!o){$('msg').textContent='That code is not complete. Copy all of it and try again.';return}
     pending=o;show(`<h2>Use this backup?</h2><p>It puts you on level ${fmt(o.level)} with ${fmt(o.coins)} coins, in place of level ${fmt(S.level)} with ${fmt(S.coins)} coins.</p>${btn('really','Yes, use it')}${btn('backup','No, go back','alt')}`)},
-  really(){if(!pending)return;S=pending;pending=REAL=null;change(0);dress();G.on=G.run=false;save();scene();home()}};
+  really(){if(!pending)return;S=pending;pending=REAL=null;pickMode(0);dress();G.on=G.run=false;save();scene();home()}};
 $('box').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(performance.now()-openAt<(b.dataset.c?700:250))return; // ignore a finger still down from playing
   const d=b.dataset;wake();
@@ -464,6 +473,7 @@ $('box').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.b){const c=price(d.b);if(c<=S.coins){S.coins-=c;S.up[d.b]++;if(d.b=='ball'){if(!S.inStack)S.balls=Math.min(MAXL,S.balls+1);else if(S.stack&&livesNow()<MAXL)addBall()}dirty=true;tone(784,.12);save();const y=$('panel').scrollTop;shop();$('panel').scrollTop=y;openAt=0}}
   else if(d.k){kept=kept.includes(d.k)?[]:[d.k];const y=$('panel').scrollTop;star();$('panel').scrollTop=y;openAt=0;tone(520,.1)}
   else if(d.l)practise(+d.l);
+  else if(d.g)practise(+d.g,0,1);
   else if(d.r)practise(+d.r*8,+d.r);
   else if(d.s){S[d.s]=+d.v;if(d.s=='crt'||d.s=='skin'){low=0;dress();size()}save();d.s=='stats'?statsPanel():opts();openAt=0;tone(520,.1)}
   else if(d.a){if(d.a!='play'&&d.a!='resume')save();ACT[d.a]()}});
@@ -743,14 +753,14 @@ let slowT=0,slowN=0;function watch(ms){if(!bent()||ms>200)return;slowT+=ms;if(++
 const SR=10, // rows you may fill
  SHAPE=[ // [first round it appears, cells as x,y]
   [1,[[0,0],[1,0]]],[1,[[0,0],[1,0],[2,0]]],[1,[[0,0],[1,0],[0,1]]],[1,[[0,0],[1,0],[0,1],[1,1]]],[1,[[0,0],[1,0],[2,0],[1,1]]],[1,[[0,0],[1,0],[2,0],[0,1]]],
-  [2,[[0,0],[1,0],[2,0],[2,1]]],[2,[[0,0],[1,0],[1,1],[2,1]]],[3,[[1,0],[2,0],[0,1],[1,1]]],[3,[[0,0],[1,0],[2,0],[0,1],[2,1]]],[4,[[1,0],[0,1],[1,1],[2,1],[1,2]]]];
-const floorY=()=>H-clamp((H-14.4*BH)*.42,16,230),stackGap=k=>Math.max(.12,.72*[1.2,1,.8][S.speed]*.89**(k.round-1)*.985**k.count*.9**(k.tier||0)),
- goal=k=>Math.min(10,2+k.round),riseEvery=k=>k.round<2?0:Math.max(5,11-k.round); // rows to clear, and pieces between floor rises
+  [3,[[0,0],[1,0],[2,0],[2,1]]],[4,[[0,0],[1,0],[1,1],[2,1]]],[5,[[1,0],[2,0],[0,1],[1,1]]],[7,[[0,0],[1,0],[2,0],[0,1],[2,1]]],[9,[[1,0],[0,1],[1,1],[2,1],[1,2]]]];
+const floorY=()=>H-clamp((H-14.4*BH)*.42,16,230),stackGap=k=>Math.max(.12,.72*[1.2,1,.8][S.speed]*.95**(k.round-1)*.992**k.count*.94**(k.tier||0)),
+ goal=k=>Math.min(8,2+Math.floor(k.round/2)),riseEvery=k=>k.round<5?0:Math.max(6,17-k.round); // rows to clear, and pieces between floor rises
 function pick(k){const l=SHAPE.map((s,i)=>i).filter(i=>SHAPE[i][0]<=k.round),i=l[Math.floor(Math.random()*l.length)],cells=SHAPE[i][1].map(p=>[...p]),z=Math.random(),sp=Math.floor(Math.random()*cells.length);
   return{i,k:i%5,cells,t:cells.map((_,n)=>n==sp&&k.count>1?(z<.14?'burst':z<.24?'gift':z<.31?'bomb':''):'')}}
 const cellsAt=(p,x,y)=>p.cells.map(([a,b])=>[x+a,y+b]);
 const fits=(k,p,x,y)=>cellsAt(p,x,y).every(([a,b])=>a>=0&&a<CO&&b>=0&&!(k.grid[b]&&k.grid[b][a]));
-function spawn(k){k.p=k.next||pick(k);k.next=pick(k);k.x=Math.floor((CO-Math.max(...k.p.cells.map(c=>c[0]))-1)/2);k.y=SR;k.t=0;k.lock=0;k.grab=null;k.count++;if(!fits(k,k.p,k.x,k.y))topOut(k)}
+function spawn(k){k.p=k.next||pick(k);k.next=pick(k);if(k.next.i==k.p.i)k.next=pick(k);k.x=Math.floor((CO-Math.max(...k.p.cells.map(c=>c[0]))-1)/2);k.y=SR;k.t=0;k.lock=0;k.grab=null;k.count++;if(!fits(k,k.p,k.x,k.y))topOut(k)}
 function startStack(){change(1);const o=S.stack||{round:1,lives:startBalls()};S.stack={round:o.round,lives:o.lives};S.level=3*o.round-2;S.stackBest=Math.max(S.stackBest,o.round);
   G.stack={phase:'stack',round:o.round,lives:o.lives,grid:[],lines:0,bonus:0,count:0,since:0,shake:0,tier:0,bank:[],flash:null,next:null,p:null};
   Object.assign(G,{on:true,run:true,rows:SR,bricks:[],balls:[],drops:[],shots:[],bits:[],pops:[],zap:null,held:false,earned:0,wide:0,fire:0,refire:0,boss:null,grid:[]});
@@ -762,9 +772,9 @@ function turn(k){const p=k.p,m=Math.max(...p.cells.map(c=>c[1])),n={...p,cells:p
 const restY=k=>{let y=k.y;while(fits(k,k.p,k.x,y-1))y--;return y};
 function slam(k){k.y=restY(k);settle(k)}
 // three places to cash out: rows needed, extra balls for getting there, and what coins are worth in the smash
-const MEDALS=[null,{n:'Bronze',c:'#e08a4a',b:0,x:1},{n:'Silver',c:'#d5deea',b:5,x:1.5},{n:'Gold',c:'#ffd23a',b:10,x:2}],mark=(k,t)=>goal(k)+[0,0,3,7][t];
+const MEDALS=[null,{n:'Bronze',c:'#e08a4a',b:0,x:1},{n:'Silver',c:'#d5deea',b:5,x:1.5},{n:'Gold',c:'#ffd23a',b:10,x:2}],mark=(k,t)=>goal(k)+(k.round<6?[0,0,2,5]:[0,0,3,7])[t];
 function rise(k){ // a tough row with a gap pushes the whole tower up
-  const row=Array.from({length:CO},()=>({k:3,t:'hard'})),g=Math.floor(Math.random()*(CO-1));row[g]=null;if(k.round<4)row[g+1]=null;k.grid.unshift(row);k.since=0;tone(80,.3,'sawtooth',.02,.07);k.shake=calm?0:.3;say('The floor rises!');
+  const row=Array.from({length:CO},()=>({k:3,t:'hard'})),g=Math.floor(Math.random()*(CO-1));row[g]=null;if(k.round<9)row[g+1]=null;k.grid.unshift(row);k.since=0;tone(80,.3,'sawtooth',.02,.07);k.shake=calm?0:.3;say('The floor rises!');
   return k.grid.some((q,i)=>i>=SR&&q.some(Boolean))}
 function flipNow(){const k=G.stack;if(!k||k.phase!='stack'||k.lines<goal(k)||!G.run)return;turnOver(k,k.bonus?`Now smash it! +${k.bonus} ${k.bonus==1?'ball':'balls'}`:'Now smash it!')}
 function settle(k){
@@ -815,7 +825,7 @@ const STEPS=[
  ['Stack','Slide to move a piece, tap to turn it, swipe down to drop it. Fill whole rows to clear them.','<rect x="6" y="56" width="24" height="16" fill="#d9693b"/><rect x="32" y="56" width="24" height="16" fill="#ffc62e"/><rect x="84" y="56" width="24" height="16" fill="#168f8a"/><rect x="6" y="38" width="24" height="16" fill="#168f8a"/><rect x="58" y="10" width="24" height="16" fill="#d8402f"/><rect x="58" y="28" width="24" height="16" fill="#d8402f"/><path d="M70 47v8" stroke="#17233a" stroke-width="4" stroke-dasharray="3 3"/>'],
  ['Flip','Clear enough rows for <b>bronze</b>, then tap <b>Flip it now</b> any time. Keep going for <b>silver</b> and <b>gold</b>, which give more balls and coins. If the tower topples, you drop back one medal.','<path d="M6 12h102" stroke="#d8402f" stroke-width="4" stroke-dasharray="8 6"/><rect x="20" y="50" width="24" height="16" fill="#ffc62e"/><rect x="46" y="50" width="24" height="16" fill="#d9693b"/><rect x="20" y="32" width="24" height="16" fill="#168f8a"/><path d="M84 66V30M84 24l-10 13h20z" fill="#17233a" stroke="#17233a" stroke-width="5"/>'],
  ['Smash','Your tower flips to the ceiling and becomes the wall. Aim, fire, and break every brick.','<rect x="6" y="6" width="24" height="16" fill="#168f8a"/><rect x="32" y="6" width="24" height="16" fill="#ffc62e"/><rect x="58" y="6" width="24" height="16" fill="#d9693b"/><rect x="32" y="24" width="24" height="16" fill="#d8402f"/><path d="M84 66 52 42" stroke="#17233a" stroke-width="3" stroke-dasharray="4 5"/><circle cx="66" cy="52" r="7" fill="#fff" stroke="#17233a" stroke-width="3"/><rect x="66" y="68" width="42" height="8" rx="4" fill="#d8402f" stroke="#17233a" stroke-width="3"/>']];
-function howto(first){show(`<h2>Stack and Smash</h2>${STEPS.map(([t,d,i])=>`<div class="step"><svg viewBox="0 0 114 80" aria-hidden="true">${i}</svg><div><b>${t}</b><p>${d}</p></div></div>`).join('')}<p class="tip">Topple before bronze and you lose a life. From round 2, the floor pushes your tower up.</p>${first?btn('ready','Start stacking'):btn('back','Back')}`)}
+function howto(first){show(`<h2>Stack and Smash</h2>${STEPS.map(([t,d,i])=>`<div class="step"><svg viewBox="0 0 114 80" aria-hidden="true">${i}</svg><div><b>${t}</b><p>${d}</p></div></div>`).join('')}<p class="tip">Topple before bronze and you lose a life. From round 5, the floor pushes your tower up.</p>${first?btn('ready','Start stacking'):btn('back','Back')}`)}
 function goalTip(k){S.seen=2;G.run=false;save();back=()=>goalTip(k);const m=k.tier+1,to=mark(k,m)-k.lines;show(`<h2>${MEDALS[k.tier].n}!</h2><p>You have <b>${k.bonus} bonus ${k.bonus==1?'ball':'balls'}</b>. Flip now to keep them, or go for more.</p><p><b>${MEDALS[m].n} is ${to} ${to==1?'row':'rows'} away:</b> ${MEDALS[m].b} more balls, and coins worth ${MEDALS[m].x} times as much.</p><p>If the tower topples first, you ${k.tier==1?'lose your bonus balls':'drop back to '+MEDALS[k.tier-1].n.toLowerCase()}.</p>${btn('flipgo','Flip it now')}${btn('resume','Keep stacking','alt')}<p class="tip">You can flip at any time with the button at the top.</p>`)}
 const outBtn=()=>REAL?btn('leave','Leave practice','alt'):btn('home','Main menu','alt');
 const stackRec=k=>({r:k.round,ss:Math.round(G.rec?G.rec.a:0),rows:k.lines,tier:k.tier,bon:k.bonus,pcs:k.count,liv:k.lives});
