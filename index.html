@@ -159,7 +159,7 @@ const PERKS={
  a_deep:{n:'Strong acid',d:'Acid weakens bricks even more',max:5,el:'acid',i:'<path d="M40 6q24 30 24 44a24 22 0 0 1-48 0q0-14 24-44z" fill="#8fe000" stroke="#17233a" stroke-width="4"/><circle cx="60" cy="58" r="16" fill="#fff" stroke="#17233a" stroke-width="4"/><path d="M60 50v16M52 58h16" stroke="#17233a" stroke-width="5"/>'},
  a_eat:{n:'Eat through',d:'A broken acid brick melts into the one behind it',max:3,el:'acid',i:'<rect x="8" y="8" width="64" height="22" fill="#d9693b" stroke="#17233a" stroke-width="4"/><g transform="translate(16 26) scale(.6)"><path d="M40 6q24 30 24 44a24 22 0 0 1-48 0q0-14 24-44z" fill="#8fe000" stroke="#17233a" stroke-width="4"/></g>'},
  i_cold:{n:'Deep freeze',d:'Bricks freeze in fewer hits',max:3,el:'ice',i:'<g stroke="#17233a" stroke-width="13" stroke-linecap="round"><path d="M40 10v60M14 25l52 30M66 25 14 55"/></g><g stroke="#8fe3ff" stroke-width="7" stroke-linecap="round"><path d="M40 10v60M14 25l52 30M66 25 14 55"/></g><circle cx="60" cy="58" r="16" fill="#fff" stroke="#17233a" stroke-width="4"/><path d="M60 50v16M52 58h16" stroke="#17233a" stroke-width="5"/>'},
- i_shard:{n:'Sharp shards',d:'Shattering does 50% more damage',max:5,el:'ice',i:'<path d="M40 4 50 34 76 40 50 48 40 76 30 48 4 40l26-6z" fill="#8fe3ff" stroke="#17233a" stroke-width="4"/>'},
+ i_shard:{n:'Sharp shards',d:'Shattering does 25% more damage',max:5,el:'ice',i:'<path d="M40 4 50 34 76 40 50 48 40 76 30 48 4 40l26-6z" fill="#8fe3ff" stroke="#17233a" stroke-width="4"/>'},
  z_wire:{n:'Live wire',d:'Lightning jumps more often',max:3,el:'zap',i:'<path d="M46 4 16 44h20l-6 32 34-44H44z" fill="#ffe23a" stroke="#17233a" stroke-width="4"/><circle cx="60" cy="58" r="16" fill="#fff" stroke="#17233a" stroke-width="4"/><path d="M60 50v16M52 58h16" stroke="#17233a" stroke-width="5"/>'},
  z_fork:{n:'Forked lightning',d:'Each jump hits one more brick',max:4,el:'zap',i:'<g transform="translate(-12 6) scale(.8)"><path d="M46 4 16 44h20l-6 32 34-44H44z" fill="#ffe23a" stroke="#17233a" stroke-width="4"/></g><g transform="translate(28 6) scale(.8)"><path d="M46 4 16 44h20l-6 32 34-44H44z" fill="#ffe23a" stroke="#17233a" stroke-width="4"/></g>'},
  combo:{n:'Combo power',d:'Your two-element combo is 50% stronger',max:4,el:'combo',i:'<circle cx="29" cy="40" r="22" fill="#ff7a2c" stroke="#17233a" stroke-width="4"/><circle cx="51" cy="40" r="22" fill="#8fe000" fill-opacity=".85" stroke="#17233a" stroke-width="4"/>'}};
@@ -185,7 +185,7 @@ const lab=()=>!!S.rog,SLOTS=6,has=e=>S.el.includes(e),
   'acid ice':['Acid rain','shattering bricks splash acid on their neighbors'],'acid zap':['Battery','lightning seeks out acid bricks and hits them twice as hard'],'ice zap':['Superconductor','lightning on a frozen brick jumps again to everything around it']};
 const pairOf=(a,b)=>COMBOS[[a,b].sort().join(' ')],combo=k=>S.el.length==2&&[...S.el].sort().join(' ')==k,comboPow=()=>1+.5*P('combo');
 // a power card after levels 2, 4 and 6, then every third level, and after every boss
-const cardDue=L=>L%10==0||(S.rog&&L%2==0)||(L<7?L%2==0:L%3==0),dueIn=()=>{let n=0;while(!cardDue(S.level+n))n++;return n};
+const cardDue=L=>L%10==0||(S.rog&&(L<21?L%2==0:0))||(L<7?L%2==0:L%3==0),dueIn=()=>{let n=0;while(!cardDue(S.level+n))n++;return n};
 const kinds=()=>Object.keys(S.perks).filter(k=>P(k)&&PERKS[k]),elAt=i=>S.el.length&&lab()?S.el[i%S.el.length]:null;
 const card=k=>PERKS[k]||EXTRA[k]||(k.startsWith('el_')&&ELS[k.slice(3)]?{n:ELS[k.slice(3)].n,i:ELICON[k.slice(3)],d:ELS[k.slice(3)].d+(S.el[0]?`. With ${ELS[S.el[0]].n}: ${pairOf(S.el[0],k.slice(3))[0]}, ${pairOf(S.el[0],k.slice(3))[1]}`:'')}:null);
 const build=()=>S.el.length?`Balls: ${S.el.map(e=>ELS[e].n).join(' and ')}.${S.el.length==2?` Combo: ${pairOf(...S.el)[0]}, ${pairOf(...S.el)[1]}.`:''} `:'';
@@ -196,10 +196,12 @@ function dealLab(){
   let a=kinds().length>=SLOTS?[...held.slice(0,2),...fresh.slice(0,1)]:mix([...new Set([...el.slice(0,1),...held.slice(0,1),...fresh])].slice(0,3));
   if(livesNow()<MAXL&&(Math.random()<.2||a.length<3))a[Math.min(2,a.length)]='life';if(a.length<3)a.push('bag');return[...new Set(a)]}
 const near8=(b,four)=>{if(b.t=='boss')return[];const o=[];for(let r=-1;r<2;r++)for(let c=-1;c<2;c++){if(!r&&!c||(four&&r&&c))continue;const x=b.c+c,y=b.r+r;if(x<0||x>=CO||y<0)continue;const q=G.grid[y*CO+x];if(q&&q.hp>0)o.push(q)}return o};
-const weak=b=>(1+(b.acid||0)*(.1+.04*P('a_deep')))*(b.ice>0?2:1),chunk=(b,f)=>b.full*f*(b.t=='boss'?.25:1);
+// effects that take a share of a brick's strength fade as a run gets deeper, or they would outrun any wall
+const deep=()=>1/(1+.045*Math.max(0,S.level-12));
+const weak=b=>Math.min(4,1+(b.acid||0)*(.08+.02*P('a_deep')))*(b.ice>0?1.6:1),chunk=(b,f)=>b.full*f*deep()*(b.t=='boss'?.25:1);
 function light(b,by){if(b.burn>0){if(!by)b.burn=4;return}if(by&&b.ash>0)return;b.burn=4;b.ash=9;b.bt=.5;dirty=true}
-const soak=(b,n)=>{b.acid=Math.min(10+3*P('a_deep'),(b.acid||0)+n);dirty=true};
-function shock(b){if(b.shk>0)return;b.shk=2.5;b.burn=0;b.ice=0;b.cold=0;ring(b);G.arcs.push({k:'crack',x:b.x+b.w/2,y:b.y+b.h/2,l:.3});tone(1400,.08,'square',0,.04);hurt(b,b.hp*(b.t=='boss'?.08:.35)*Math.min(1.6,comboPow())/weak(b),true)}
+const soak=(b,n)=>{b.acid=Math.min(8+2*P('a_deep'),(b.acid||0)+n);dirty=true};
+function shock(b){if(b.shk>0)return;b.shk=2.5;b.burn=0;b.ice=0;b.cold=0;ring(b);G.arcs.push({k:'crack',x:b.x+b.w/2,y:b.y+b.h/2,l:.3});tone(1400,.08,'square',0,.04);hurt(b,b.hp*deep()*(b.t=='boss'?.08:.35)*Math.min(1.6,comboPow())/weak(b),true)}
 function touch(b,e){ // an elemental ball lands
   if(e=='fire'){if(b.ice>0&&combo('fire ice'))return shock(b);light(b)}
   if(e=='acid')soak(b,1);
@@ -210,15 +212,15 @@ function arc(b,hop){
   const to=hop?near8(b):G.bricks.filter(o=>o.hp>0&&o!==b).sort((a,c)=>d(a)-d(c)).slice(0,n);tone(880,.07,'sawtooth',0,.025);
   for(const o of to){G.arcs.push({k:'arc',x,y,x2:o.x+o.w/2,y2:o.y+o.h/2,l:.2});const icy=o.ice>0;let v=(2*power()+chunk(o,.12))*(hop?comboPow():1);if(combo('acid zap')&&o.acid)v*=2*comboPow();if(combo('fire zap'))light(o);hurt(o,v,true);if(!hop&&icy&&combo('ice zap'))arc(o,true)}}
 function fell(b){ // what an affected brick does as it breaks
-  if(b.ice>0){ring(b);G.arcs.push({k:'crack',x:b.x+b.w/2,y:b.y+b.h/2,l:.3});for(const o of near8(b)){if(combo('acid ice'))soak(o,Math.round(4*comboPow()));hurt(o,Math.max(3*power(),b.full*.4)*(1+.5*P('i_shard')),true)}}
-  if(b.burn>0&&b.acid>=2&&combo('acid fire')){ring(b);G.arcs.push({k:'gas',x:b.x+b.w/2,y:b.y+b.h/2,l:.45});tone(110,.22,'sawtooth',0,.07);for(const o of near8(b)){soak(o,2);hurt(o,b.full*.18*comboPow(),true)}}
-  if(b.acid&&P('a_eat')){const o=G.grid[(b.r-1)*CO+b.c];if(b.r>0&&o&&o.hp>0){soak(o,Math.ceil(b.acid*.5));hurt(o,b.full*.15*P('a_eat'),true)}}
+  if(b.ice>0){ring(b);G.arcs.push({k:'crack',x:b.x+b.w/2,y:b.y+b.h/2,l:.3});for(const o of near8(b)){if(combo('acid ice'))soak(o,Math.round(3*comboPow()));hurt(o,Math.max(3*power(),b.full*.22*deep()/Math.sqrt(weak(o)))*(1+.25*P('i_shard')),true)}}
+  if(b.burn>0&&b.acid>=2&&combo('acid fire')){ring(b);G.arcs.push({k:'gas',x:b.x+b.w/2,y:b.y+b.h/2,l:.45});tone(110,.22,'sawtooth',0,.07);for(const o of near8(b)){soak(o,2);hurt(o,b.full*.18*deep()*comboPow(),true)}}
+  if(b.acid&&P('a_eat')){const o=G.grid[(b.r-1)*CO+b.c];if(b.r>0&&o&&o.hp>0){soak(o,Math.ceil(b.acid*.5));hurt(o,b.full*.08*deep()*P('a_eat')/Math.sqrt(weak(o)),true)}}
   if(b.burn>0&&P('f_gift')&&Math.random()<.035*P('f_gift'))drop(b)}
 function elemStep(dt){
   G.zcd-=dt;for(const a of G.arcs)a.l-=dt;G.arcs=G.arcs.filter(a=>a.l>0);
   for(const b of G.bricks){if(b.hp<=0)continue;if(b.shk>0)b.shk-=dt;if(b.ash>0)b.ash-=dt;if(b.ice>0&&(b.ice-=dt)<=0)dirty=true;
     if(b.burn>0){b.burn-=dt;if((b.bt-=dt)<=0){b.bt+=.5;for(const o of near8(b,true))if(Math.random()<.2*(1+.6*P('f_wild')))light(o,b);hurt(b,.5*Math.max(1.2*power(),chunk(b,.026))*(1+.4*P('f_hot')),true)}dirty=true}
-    if(b.acid&&b.hp>0&&(b.at=(b.at||0)+dt)>=.5){b.at=0;hurt(b,.5*chunk(b,.0035*b.acid)/weak(b)*(1+.3*P('a_deep')),true)}}}
+    if(b.acid&&b.hp>0&&(b.at=(b.at||0)+dt)>=.5){b.at=0;hurt(b,.5*chunk(b,.0025*b.acid)/weak(b)*(1+.15*P('a_deep')),true)}}}
 const GLYPH={fire(c){c.beginPath();c.moveTo(0,-10);c.quadraticCurveTo(9,-1,6,5);c.quadraticCurveTo(0,12,-6,5);c.quadraticCurveTo(-8,0,-3,-3);c.quadraticCurveTo(-1,-5,0,-10);c.fill()},acid(c){c.beginPath();c.moveTo(0,-10);c.quadraticCurveTo(8,1,6,4);c.arc(0,3,6.3,0,Math.PI);c.quadraticCurveTo(-8,1,0,-10);c.fill()},
  ice(c){c.lineWidth=3;c.beginPath();for(let i=0;i<3;i++){const a=i*Math.PI/3+Math.PI/2;c.moveTo(Math.cos(a)*9,Math.sin(a)*9);c.lineTo(-Math.cos(a)*9,-Math.sin(a)*9)}c.stroke()},zap(c){c.beginPath();for(const p of[[3,-11],[-7,2],[-1,2],[-3,11],[7,-3],[1,-3]])c.lineTo(...p);c.fill()}};
 function marks(c,b,x,y,w,h){ // how an affected brick looks
@@ -264,7 +266,7 @@ function makeLevel(L){
   return trimGifts(out,L)}
 
 /* ---------- play stats, for tuning the balance: one small record per level or stacking round ---------- */
-const LOGKEY='endless-bricks-stats',VER=44;let LOG=[],DBX=null,sending=false,stale=false,device='';
+const LOGKEY='endless-bricks-stats',VER=46;let LOG=[],DBX=null,sending=false,stale=false,device='';
 try{LOG=JSON.parse(localStorage.getItem(LOGKEY)||'[]');if(!Array.isArray(LOG))LOG=[];device=localStorage.getItem(LOGKEY+'-id')||'d'+Math.random().toString(36).slice(2,8);localStorage.setItem(LOGKEY+'-id',device)}catch(e){device=device||'d0'}
 const keepLog=()=>{LOG=LOG.slice(-350);try{localStorage.setItem(LOGKEY,JSON.stringify(LOG))}catch(e){}send()};
 async function send(){ // to this page's private store, when it has one; one write at a time
@@ -279,7 +281,7 @@ function record(won,level,x={}){const c=G.rec;if(!c||!S.stats)return;
 let H=1000,PY=880,BY=90,sc=1,ox=0,dpr=1;
 const G={on:false,run:false,bricks:[],balls:[],drops:[],shots:[],bits:[],pops:[],arcs:[],zn:0,zcd:0,px:W/2,tx:W/2,net:0,wide:0,fire:0,idle:0,volley:0,refire:0,gun:0,ramp:1,held:true,earned:0,toast:null,zap:null,time:0,acc:0,aim:.35,aiming:false,tri:0};
 const padW=()=>clamp(190+16*S.up.wide+24*P('wide')+(G.wide>0?80:0),0,460);
-const speed=()=>[440,570,720][S.speed]*(1+Math.min(.15,S.level*.002))*(1-.08*P('slow'));
+const speed=()=>[440,570,720][S.speed]*(1+(S.rog?Math.min(.55,Math.max(0,S.level-8)*.011):Math.min(.15,S.level*.002)))*(1-.08*P('slow'));
 const hits=b=>Math.ceil(b.hp/power()-1e-9);
 function newBall(stuck){return{x:G.px,y:PY-R-2,vx:0,vy:-1,stuck,tr:[]}}
 function aim(b,a){b.vx=Math.sin(a);b.vy=-Math.cos(a)}
